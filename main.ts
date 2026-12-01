@@ -58,17 +58,18 @@ try {
  * breaks (`dossier:`). `root` is the directory the kit hands in, game or app. It reads only directory listings and
  * each screenshot's first 8 bytes.
  */
-function dossierRefusals(dir: string, root: 'game' | 'app', caps: DossierCaps): string[] {
-  const found: string[] = [];
+/** A directory read that never throws: an unreadable directory is one refusal, not a crash. */
+function safeIsDirectory(path: string): boolean {
+  try {
+    return lstatSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** Small shared helpers for the two checkers below. */
+function refusalHelpers(found: string[]) {
   const n = (v: number): string => v.toLocaleString('en-US');
-  const cap = (k: 'max_files' | 'max_bytes' | 'path_max_bytes'): number | undefined => (caps as unknown as Record<string, number | undefined>)[`${root}_${k}`];
-  const isDirectory = (path: string): boolean => {
-    try {
-      return lstatSync(path).isDirectory();
-    } catch {
-      return false;
-    }
-  };
   const listing = (path: string, shown: string) => {
     try {
       return readdirSync(path, { withFileTypes: true });
@@ -77,85 +78,107 @@ function dossierRefusals(dir: string, root: 'game' | 'app', caps: DossierCaps): 
       return [];
     }
   };
+  return { n, listing };
+}
 
-  // The tree, walked as buildDossier walks it: every file, directory and link is an entry, and the files' sizes are summed.
+/**
+ * The game/app tree, walked as buildDossier walks it: every file, directory and link is
+ * an entry, and the files' sizes are summed. Refusals go into `found`.
+ */
+function checkGameTree(dir: string, root: 'game' | 'app', caps: DossierCaps, found: string[]): void {
+  const { n, listing } = refusalHelpers(found);
+  const cap = (k: 'max_files' | 'max_bytes' | 'path_max_bytes'): number | undefined => (caps as unknown as Record<string, number | undefined>)[`${root}_${k}`];
   const treeDir = join(dir, root);
   const maxEntries = cap('max_files') ?? Infinity;
   const maxTreeBytes = cap('max_bytes') ?? Infinity;
   const maxPathBytes = cap('path_max_bytes') ?? GAME_PATH_MAX_BYTES;
-  if (!isDirectory(treeDir)) found.push(`dossier: ${root}/ is missing or not a directory (it is a directory of static files, its index.html at its root)`);
-  else {
-    const files: { path: string; bytes: number }[] = [];
-    const directories: string[] = [];
-    const longPaths: string[] = [];
-    // The entries in each directory at the tree's root, at any depth: where a count over the cap comes from.
-    const under = new Map<string, number>();
-    let entries = 0;
-    const stack = [''];
-    while (stack.length > 0) {
-      const rel = stack.pop()!;
-      for (const e of listing(rel === '' ? treeDir : join(treeDir, rel), rel === '' ? `${root}/` : `${root}/${rel}/`)) {
-        const path = rel === '' ? e.name : `${rel}/${e.name}`;
-        const pathBytes = Buffer.byteLength(path);
-        if (pathBytes > maxPathBytes) longPaths.push(`dossier cap: ${root}/${path} is a path of ${n(pathBytes)} bytes (max ${n(maxPathBytes)})`);
-        entries++;
-        const top = path.split('/')[0]!;
-        const st = lstatSync(join(treeDir, path));
-        if (st.isDirectory()) {
-          directories.push(path);
-          stack.push(path);
-        } else if (st.isFile()) files.push({ path, bytes: st.size });
-        else found.push(`dossier: ${root}/${path} is a symbolic link or special file (${root}/ holds plain files and directories only)`);
-        if (rel !== '') under.set(top, (under.get(top) ?? 0) + 1);
-      }
-    }
-    found.push(...longPaths.slice(0, 5));
-    if (longPaths.length > 5) found.push(`dossier cap: ... and ${n(longPaths.length - 5)} more paths under ${root}/ over ${n(maxPathBytes)} bytes`);
-    if (entries > maxEntries) {
-      const most = [...under].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([top, count]) => `${root}/${top}/ (${n(count)})`);
-      found.push(`dossier cap: ${root}/ has ${n(entries)} files and directories (max ${n(maxEntries)})${most.length > 0 ? `; the most in ${most.join(', ')}` : ''}`);
-    }
-    const total = files.reduce((sum, f) => sum + f.bytes, 0);
-    if (total > maxTreeBytes) {
-      const largest = [...files].sort((a, b) => b.bytes - a.bytes).slice(0, 3).map((f) => `${root}/${f.path} (${n(f.bytes)} bytes)`);
-      found.push(`dossier cap: ${root}/'s files come to ${n(total)} bytes (max ${n(maxTreeBytes)}); the largest: ${largest.join(', ')}`);
-    }
-    const index = files.find((f) => f.path === 'index.html');
-    if (directories.includes('index.html')) found.push(`dossier: ${root}/index.html is a directory, not the page`);
-    else if (index === undefined) found.push(`dossier: ${root}/index.html is missing (the page a browser opens, at ${root}/'s root)`);
-    else if (index.bytes > INDEX_HTML_MAX_BYTES) found.push(`dossier cap: ${root}/index.html is ${n(index.bytes)} bytes (max ${n(INDEX_HTML_MAX_BYTES)})`);
+  if (!safeIsDirectory(treeDir)) {
+    found.push(`dossier: ${root}/ is missing or not a directory (it is a directory of static files, its index.html at its root)`);
+    return;
   }
+  const files: { path: string; bytes: number }[] = [];
+  const directories: string[] = [];
+  const longPaths: string[] = [];
+  // The entries in each directory at the tree's root, at any depth: where a count over the cap comes from.
+  const under = new Map<string, number>();
+  let entries = 0;
+  const stack = [''];
+  while (stack.length > 0) {
+    const rel = stack.pop()!;
+    for (const e of listing(rel === '' ? treeDir : join(treeDir, rel), rel === '' ? `${root}/` : `${root}/${rel}/`)) {
+      const path = rel === '' ? e.name : `${rel}/${e.name}`;
+      const pathBytes = Buffer.byteLength(path);
+      if (pathBytes > maxPathBytes) longPaths.push(`dossier cap: ${root}/${path} is a path of ${n(pathBytes)} bytes (max ${n(maxPathBytes)})`);
+      entries++;
+      const top = path.split('/')[0]!;
+      const st = lstatSync(join(treeDir, path));
+      if (st.isDirectory()) {
+        directories.push(path);
+        stack.push(path);
+      } else if (st.isFile()) files.push({ path, bytes: st.size });
+      else found.push(`dossier: ${root}/${path} is a symbolic link or special file (${root}/ holds plain files and directories only)`);
+      if (rel !== '') under.set(top, (under.get(top) ?? 0) + 1);
+    }
+  }
+  found.push(...longPaths.slice(0, 5));
+  if (longPaths.length > 5) found.push(`dossier cap: ... and ${n(longPaths.length - 5)} more paths under ${root}/ over ${n(maxPathBytes)} bytes`);
+  if (entries > maxEntries) {
+    const most = [...under].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([top, count]) => `${root}/${top}/ (${n(count)})`);
+    found.push(`dossier cap: ${root}/ has ${n(entries)} files and directories (max ${n(maxEntries)})${most.length > 0 ? `; the most in ${most.join(', ')}` : ''}`);
+  }
+  const total = files.reduce((sum, f) => sum + f.bytes, 0);
+  if (total > maxTreeBytes) {
+    const largest = [...files].sort((a, b) => b.bytes - a.bytes).slice(0, 3).map((f) => `${root}/${f.path} (${n(f.bytes)} bytes)`);
+    found.push(`dossier cap: ${root}/'s files come to ${n(total)} bytes (max ${n(maxTreeBytes)}); the largest: ${largest.join(', ')}`);
+  }
+  const index = files.find((f) => f.path === 'index.html');
+  if (directories.includes('index.html')) found.push(`dossier: ${root}/index.html is a directory, not the page`);
+  else if (index === undefined) found.push(`dossier: ${root}/index.html is missing (the page a browser opens, at ${root}/'s root)`);
+  else if (index.bytes > INDEX_HTML_MAX_BYTES) found.push(`dossier cap: ${root}/index.html is ${n(index.bytes)} bytes (max ${n(INDEX_HTML_MAX_BYTES)})`);
+}
 
-  // screenshots/: its plain files whose names do not start with '.', in name order, as buildDossier reads them.
+/**
+ * screenshots/: its plain files whose names do not start with '.', in name order, as
+ * buildDossier reads them. Each must be a PNG or a JPEG under the byte cap.
+ */
+function checkShots(dir: string, caps: DossierCaps, found: string[]): void {
+  const { n, listing } = refusalHelpers(found);
   const shotsDir = join(dir, 'screenshots');
   const maxShots = Math.min(caps.screenshots?.max ?? DOSSIER_MAX_IMAGES, DOSSIER_MAX_IMAGES);
   const maxShotBytes = Math.min(caps.screenshots?.max_bytes ?? DOSSIER_MAX_BYTES, DOSSIER_MAX_BYTES);
-  if (!isDirectory(shotsDir)) found.push('dossier: screenshots/ is missing or not a directory (it holds your PNG or JPEG screenshots, the first by name the cover)');
-  else {
-    const shots = listing(shotsDir, 'screenshots/')
-      .filter((e) => e.isFile() && !e.name.startsWith('.'))
-      .map((e) => e.name)
-      .sort();
-    if (shots.length === 0) found.push('dossier: screenshots/ holds no image (the first by name is the cover)');
-    if (shots.length > maxShots) found.push(`dossier cap: screenshots/ has ${n(shots.length)} files (max ${n(maxShots)}): ${shots.join(', ')}`);
-    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-    for (const name of shots) {
-      const path = join(shotsDir, name);
-      if (!/^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/.test(name)) found.push(`dossier: screenshots/${name}: a name is letters, digits and . _ -, 1 to 128 characters, not starting with . or -`);
-      const bytes = lstatSync(path).size;
-      if (bytes > maxShotBytes) found.push(`dossier cap: screenshots/${name} is ${n(bytes)} bytes (max ${n(maxShotBytes)})`);
-      const head = Buffer.alloc(8);
-      const fd = openSync(path, 'r');
-      try {
-        readSync(fd, head, 0, 8, 0);
-      } finally {
-        closeSync(fd);
-      }
-      if (!head.equals(png) && !(head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)) {
-        found.push(`dossier: screenshots/${name} is neither a PNG nor a JPEG (screenshots/ holds only the images: keep a file such as shots.json beside it)`);
-      }
+  if (!safeIsDirectory(shotsDir)) {
+    found.push('dossier: screenshots/ is missing or not a directory (it holds your PNG or JPEG screenshots, the first by name the cover)');
+    return;
+  }
+  const shots = listing(shotsDir, 'screenshots/')
+    .filter((e) => e.isFile() && !e.name.startsWith('.'))
+    .map((e) => e.name)
+    .sort();
+  if (shots.length === 0) found.push('dossier: screenshots/ holds no image (the first by name is the cover)');
+  if (shots.length > maxShots) found.push(`dossier cap: screenshots/ has ${n(shots.length)} files (max ${n(maxShots)}): ${shots.join(', ')}`);
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  for (const name of shots) {
+    const path = join(shotsDir, name);
+    if (!/^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/.test(name)) found.push(`dossier: screenshots/${name}: a name is letters, digits and . _ -, 1 to 128 characters, not starting with . or -`);
+    const bytes = lstatSync(path).size;
+    if (bytes > maxShotBytes) found.push(`dossier cap: screenshots/${name} is ${n(bytes)} bytes (max ${n(maxShotBytes)})`);
+    const head = Buffer.alloc(8);
+    const fd = openSync(path, 'r');
+    try {
+      readSync(fd, head, 0, 8, 0);
+    } finally {
+      closeSync(fd);
+    }
+    if (!head.equals(png) && !(head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)) {
+      found.push(`dossier: screenshots/${name} is neither a PNG nor a JPEG (screenshots/ holds only the images: keep a file such as shots.json beside it)`);
     }
   }
+}
+
+function dossierRefusals(dir: string, root: 'game' | 'app', caps: DossierCaps): string[] {
+  const found: string[] = [];
+  checkGameTree(dir, root, caps, found);
+  checkShots(dir, caps, found);
   return found;
 }
 

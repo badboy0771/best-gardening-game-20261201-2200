@@ -19,13 +19,23 @@ function plantMixed(world, layout) {
   }
 }
 
+/**
+ * The setup every scene shares: a fresh world on a given day, with coins, seeds
+ * and harvests already in place. Each scene then plants its own garden on top.
+ */
+function baseGarden(world, day, coins, seeds, harvest) {
+  world.reset();
+  world.setDay(day);
+  world.setCoins(coins);
+  world.setSeeds(seeds);
+  world.setHarvest(harvest);
+}
+
 function stageCover(world) {
   // Panas, day 12: a full garden at every stage, coins banked, seeds in stock.
-  world.reset();
-  world.setDay(12);
-  world.setCoins(128);
-  world.setSeeds({ cabai: 4, tomat: 3, labu: 2, bunga: 2 });
-  world.setHarvest({ cabai: 2, tomat: 0, labu: 0, bunga: 0 });
+  baseGarden(world, 12, 128,
+    { cabai: 4, tomat: 3, labu: 2, bunga: 2 },
+    { cabai: 2, tomat: 0, labu: 0, bunga: 0 });
   plantMixed(world, [
     [0, 'cabai', 0.15, 80], [1, 'cabai', 1.0, 65], [2, 'tomat', 0.45, 90], [3, 'tomat', 1.0, 70],
     [4, 'labu', 0.3, 85], [5, 'labu', 0.75, 60],
@@ -44,10 +54,9 @@ function stageCover(world) {
 function stageWater(world) {
   // Semi, day 3: mid-watering — the can in hand over a plot, droplets in the air,
   // wet soil behind, dry soil ahead.
-  world.reset();
-  world.setDay(3);
-  world.setCoins(52);
-  world.setSeeds({ cabai: 3, tomat: 2, labu: 1, bunga: 1 });
+  baseGarden(world, 3, 52,
+    { cabai: 3, tomat: 2, labu: 1, bunga: 1 },
+    { cabai: 0, tomat: 0, labu: 0, bunga: 0 });
   plantMixed(world, [
     [0, 'cabai', 0.5, 95], [1, 'tomat', 0.3, 90], [2, 'labu', 0.2, 20], [3, 'bunga', 0.4, 15],
     [6, 'cabai', 0.7, 85], [7, 'tomat', 0.55, 25], [8, 'labu', 0.1, 10], [9, 'bunga', 0.6, 30],
@@ -69,11 +78,9 @@ function stageWater(world) {
 function stageHarvest(world) {
   // Gugur, day 20: harvest morning — pumpkins and tomatoes ready and sparkling,
   // the basket already full.
-  world.reset();
-  world.setDay(20);
-  world.setCoins(214);
-  world.setSeeds({ cabai: 2, tomat: 2, labu: 1, bunga: 3 });
-  world.setHarvest({ cabai: 6, tomat: 4, labu: 2, bunga: 1 });
+  baseGarden(world, 20, 214,
+    { cabai: 2, tomat: 2, labu: 1, bunga: 3 },
+    { cabai: 6, tomat: 4, labu: 2, bunga: 1 });
   plantMixed(world, [
     [0, 'labu', 1.0, 70], [1, 'tomat', 1.0, 65], [2, 'cabai', 1.0, 60], [3, 'bunga', 1.0, 55],
     [4, 'labu', 0.85, 50], [5, 'tomat', 0.5, 75],
@@ -89,11 +96,9 @@ function stageHarvest(world) {
 function stageSeason(world) {
   // Dingin, day 24: a different season — pale sky, slow growth, the shop's winter
   // prices on show and a sunflower holding out against the cold.
-  world.reset();
-  world.setDay(24);
-  world.setCoins(96);
-  world.setSeeds({ cabai: 1, tomat: 2, labu: 2, bunga: 2 });
-  world.setHarvest({ cabai: 0, tomat: 2, labu: 0, bunga: 0 });
+  baseGarden(world, 24, 96,
+    { cabai: 1, tomat: 2, labu: 2, bunga: 2 },
+    { cabai: 0, tomat: 2, labu: 0, bunga: 0 });
   plantMixed(world, [
     [0, 'labu', 0.6, 70], [1, 'tomat', 0.4, 65], [2, 'bunga', 0.8, 60], [3, 'cabai', 0.9, 55],
     [6, 'labu', 0.3, 75], [7, 'tomat', 0.65, 50], [8, 'bunga', 0.45, 80],

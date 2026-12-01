@@ -41,6 +41,94 @@ function leaf(ctx, x, y, angle, length, color) {
   ctx.restore();
 }
 
+/** The stem and leaves every plant shares, from the soil line up `stemH` high. */
+function drawStem(ctx, crop, stemH, size) {
+  ctx.strokeStyle = crop.leaf;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, -stemH);
+  ctx.stroke();
+  leaf(ctx, 0, -stemH * 0.45, -0.8, size * 0.3, crop.leaf);
+  leaf(ctx, 0, -stemH * 0.65, Math.PI + 0.8, size * 0.3, crop.leaf);
+}
+
+/** Ready chillies: small red peppers hanging off the bush. */
+function drawReadyCabai(ctx, crop, stemH, size) {
+  leaf(ctx, 0, -stemH * 0.8, -0.5, size * 0.26, crop.leaf);
+  leaf(ctx, 0, -stemH * 0.8, Math.PI + 0.5, size * 0.26, crop.leaf);
+  ctx.fillStyle = crop.fruit;
+  for (const [dx, dy] of [[-12, -stemH * 0.5], [10, -stemH * 0.62], [-2, -stemH * 0.85]]) {
+    ctx.save();
+    ctx.translate(dx, dy);
+    ctx.rotate(0.5);
+    ellipse(ctx, 0, 0, 4, 9);
+    ctx.restore();
+  }
+}
+
+/** Ready tomatoes: red rounds with a green star on top. */
+function drawReadyTomat(ctx, crop, stemH) {
+  ctx.fillStyle = crop.fruit;
+  for (const [dx, dy, r] of [[-13, -stemH * 0.55, 8], [11, -stemH * 0.7, 9], [0, -stemH * 0.4, 7]]) {
+    ctx.beginPath();
+    ctx.arc(dx, dy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#7bc96f';
+    ctx.beginPath();
+    ctx.arc(dx, dy - r + 2, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = crop.fruit;
+  }
+}
+
+/** A ready pumpkin: one big orange fruit between broad leaves. */
+function drawReadyLabu(ctx, crop, size) {
+  leaf(ctx, -14, -8, -0.4, size * 0.34, crop.leaf);
+  leaf(ctx, 14, -8, Math.PI + 0.4, size * 0.34, crop.leaf);
+  ctx.fillStyle = crop.fruit;
+  ctx.beginPath();
+  ctx.arc(0, -size * 0.22, 17, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#c96a12';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, -size * 0.22, 11, -0.6, 0.6);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, -size * 0.22, 11, Math.PI - 0.6, Math.PI + 0.6);
+  ctx.stroke();
+}
+
+/** A ready sunflower: a tall stem and a big yellow head with a brown centre. */
+function drawReadyBunga(ctx, crop, size) {
+  ctx.strokeStyle = crop.leaf;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, -size * 0.95);
+  ctx.stroke();
+  const hx = 0;
+  const hy = -size * 0.95;
+  ctx.fillStyle = crop.flower;
+  for (let i = 0; i < 10; i += 1) {
+    const a = (i / 10) * Math.PI * 2;
+    ellipse(ctx, hx + Math.cos(a) * 15, hy + Math.sin(a) * 15, 7, 4);
+  }
+  ctx.fillStyle = '#7a4a12';
+  ctx.beginPath();
+  ctx.arc(hx, hy, 11, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** The fruit for a ready crop, picked by crop id. */
+function drawReadyFruit(ctx, cropId, crop, stemH, size) {
+  if (cropId === 'cabai') drawReadyCabai(ctx, crop, stemH, size);
+  else if (cropId === 'tomat') drawReadyTomat(ctx, crop, stemH);
+  else if (cropId === 'labu') drawReadyLabu(ctx, crop, size);
+  else drawReadyBunga(ctx, crop, size);
+}
+
 /** One plant, drawn at (x, y) = soil line, `size` tall, swaying gently with `time`. */
 function drawPlant(ctx, cropId, stage, x, y, size, time) {
   const crop = CROPS[cropId];
@@ -61,14 +149,7 @@ function drawPlant(ctx, cropId, stage, x, y, size, time) {
     return;
   }
   const stemH = stage === 1 ? size * 0.45 : stage === 2 ? size * 0.6 : size * 0.7;
-  ctx.strokeStyle = crop.leaf;
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(0, -stemH);
-  ctx.stroke();
-  leaf(ctx, 0, -stemH * 0.45, -0.8, size * 0.3, crop.leaf);
-  leaf(ctx, 0, -stemH * 0.65, Math.PI + 0.8, size * 0.3, crop.leaf);
+  drawStem(ctx, crop, stemH, size);
   if (stage === 1) {
     leaf(ctx, 0, -stemH, -0.4, size * 0.22, crop.leaf);
     ctx.restore();
@@ -86,64 +167,7 @@ function drawPlant(ctx, cropId, stage, x, y, size, time) {
     return;
   }
   // Ready: the fruit itself, different for every crop.
-  if (cropId === 'cabai') {
-    leaf(ctx, 0, -stemH * 0.8, -0.5, size * 0.26, crop.leaf);
-    leaf(ctx, 0, -stemH * 0.8, Math.PI + 0.5, size * 0.26, crop.leaf);
-    ctx.fillStyle = crop.fruit;
-    for (const [dx, dy] of [[-12, -stemH * 0.5], [10, -stemH * 0.62], [-2, -stemH * 0.85]]) {
-      ctx.save();
-      ctx.translate(dx, dy);
-      ctx.rotate(0.5);
-      ellipse(ctx, 0, 0, 4, 9);
-      ctx.restore();
-    }
-  } else if (cropId === 'tomat') {
-    ctx.fillStyle = crop.fruit;
-    for (const [dx, dy, r] of [[-13, -stemH * 0.55, 8], [11, -stemH * 0.7, 9], [0, -stemH * 0.4, 7]]) {
-      ctx.beginPath();
-      ctx.arc(dx, dy, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#7bc96f';
-      ctx.beginPath();
-      ctx.arc(dx, dy - r + 2, 3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = crop.fruit;
-    }
-  } else if (cropId === 'labu') {
-    leaf(ctx, -14, -8, -0.4, size * 0.34, crop.leaf);
-    leaf(ctx, 14, -8, Math.PI + 0.4, size * 0.34, crop.leaf);
-    ctx.fillStyle = crop.fruit;
-    ctx.beginPath();
-    ctx.arc(0, -size * 0.22, 17, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#c96a12';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, -size * 0.22, 11, -0.6, 0.6);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, -size * 0.22, 11, Math.PI - 0.6, Math.PI + 0.6);
-    ctx.stroke();
-  } else {
-    // Sunflower: tall stem, big yellow head with a brown centre.
-    ctx.strokeStyle = crop.leaf;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(0, -size * 0.95);
-    ctx.stroke();
-    const hx = 0;
-    const hy = -size * 0.95;
-    ctx.fillStyle = crop.flower;
-    for (let i = 0; i < 10; i += 1) {
-      const a = (i / 10) * Math.PI * 2;
-      ellipse(ctx, hx + Math.cos(a) * 15, hy + Math.sin(a) * 15, 7, 4);
-    }
-    ctx.fillStyle = '#7a4a12';
-    ctx.beginPath();
-    ctx.arc(hx, hy, 11, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  drawReadyFruit(ctx, cropId, crop, stemH, size);
   ctx.restore();
 }
 
@@ -308,6 +332,32 @@ export function createRenderer(canvas, random) {
     text(`${state.can}/10`, canX + 128, 46, 15, '#f7f1de', 'left', true);
   }
 
+  /** One seed card in the shop: a ready plant, the name and seed price, the harvest
+   * time and sell price (with a gold star on the season bonus), the blurb, and
+   * how many the player owns. Each line owns its own row, so nothing overlaps. */
+  function drawSeedCard(state, id, y) {
+    const shop = LAYOUT.shop;
+    const crop = CROPS[id];
+    const selected = state.selectedSeed === id;
+    const favNow = state.season === crop.fav;
+    context.fillStyle = selected ? '#fff6d8' : PALETTE.panelDark;
+    roundRect(context, shop.x + 8, y, shop.w - 16, 84, 8);
+    context.fill();
+    if (selected) {
+      context.strokeStyle = PALETTE.coinDark;
+      context.lineWidth = 2;
+      roundRect(context, shop.x + 8, y, shop.w - 16, 84, 8);
+      context.stroke();
+    }
+    drawPlant(context, id, 3, shop.x + 34, y + 66, 44, 0);
+    text(crop.name, shop.x + 62, y + 24, 16, PALETTE.ink, 'left', true);
+    text(`${crop.seedCost} koin`, shop.x + shop.w - 22, y + 24, 15, PALETTE.coinDark, 'right', true);
+    const sellLine = `panen ${crop.days} hari · jual ${sellPrice(id, state.season)} koin${favNow ? ' ★' : ''}`;
+    text(sellLine, shop.x + 62, y + 44, 12, favNow ? '#b97f06' : PALETTE.muted, 'left', favNow);
+    text(crop.blurb, shop.x + 62, y + 64, 12, PALETTE.muted, 'left');
+    text(`punya x${state.seeds[id]}`, shop.x + shop.w - 22, y + 64, 13, state.seeds[id] > 0 ? PALETTE.ok : PALETTE.danger, 'right', true);
+  }
+
   function drawShop(state) {
     const shop = LAYOUT.shop;
     context.fillStyle = PALETTE.panel;
@@ -322,30 +372,7 @@ export function createRenderer(canvas, random) {
     const cardH = 92;
     const top = shop.y + 34;
     for (let i = 0; i < CROP_ORDER.length; i += 1) {
-      const id = CROP_ORDER[i];
-      const crop = CROPS[id];
-      const y = top + i * cardH;
-      const selected = state.selectedSeed === id;
-      const favNow = state.season === crop.fav;
-      context.fillStyle = selected ? '#fff6d8' : PALETTE.panelDark;
-      roundRect(context, shop.x + 8, y, shop.w - 16, 84, 8);
-      context.fill();
-      if (selected) {
-        context.strokeStyle = PALETTE.coinDark;
-        context.lineWidth = 2;
-        roundRect(context, shop.x + 8, y, shop.w - 16, 84, 8);
-        context.stroke();
-      }
-      drawPlant(context, id, 3, shop.x + 34, y + 66, 44, 0);
-      // Line 1: name left, seed price right. Line 2: harvest time + sell price left,
-      // a gold star when this season pays the bonus. Line 3: blurb left, owned right.
-      // Each line owns its own row, so nothing ever overlaps.
-      text(crop.name, shop.x + 62, y + 24, 16, PALETTE.ink, 'left', true);
-      text(`${crop.seedCost} koin`, shop.x + shop.w - 22, y + 24, 15, PALETTE.coinDark, 'right', true);
-      const sellLine = `panen ${crop.days} hari · jual ${sellPrice(id, state.season)} koin${favNow ? ' ★' : ''}`;
-      text(sellLine, shop.x + 62, y + 44, 12, favNow ? '#b97f06' : PALETTE.muted, 'left', favNow);
-      text(crop.blurb, shop.x + 62, y + 64, 12, PALETTE.muted, 'left');
-      text(`punya x${state.seeds[id]}`, shop.x + shop.w - 22, y + 64, 13, state.seeds[id] > 0 ? PALETTE.ok : PALETTE.danger, 'right', true);
+      drawSeedCard(state, CROP_ORDER[i], top + i * cardH);
     }
   }
 
@@ -400,85 +427,100 @@ export function createRenderer(canvas, random) {
     text('isi gayung (R)', cx, well.y + well.h + 32, 11, '#4a5540', 'center');
   }
 
-  function drawGarden(state, time) {
-    const season = SEASONS[state.season];
-    for (let index = 0; index < state.plots.length; index += 1) {
-      const plot = state.plots[index];
-      const { col, row } = plotColRow(index);
-      const r = plotRect(col, row);
-      // Soil: darker and glossier the wetter it is.
-      const wet = plot.moisture / 100;
-      const dry = PALETTE.soilDry;
-      const wetCol = PALETTE.soilWet;
-      context.fillStyle = wet > 0.5 ? wetCol : dry;
-      if (wet > 0 && wet <= 0.5) {
-        context.fillStyle = '#8a6a42';
-      }
+  /** Soil colour by damp: dry tan, half-damp mid brown, wet dark brown. */
+  function soilColour(moisture) {
+    if (moisture > 50) return PALETTE.soilWet;
+    if (moisture > 0) return '#8a6a42';
+    return PALETTE.soilDry;
+  }
+
+  /** One bed's soil: rounded earth, an edge, and three furrow lines. */
+  function drawSoil(r, moisture) {
+    context.fillStyle = soilColour(moisture);
+    roundRect(context, r.x, r.y, r.w, r.h, 10);
+    context.fill();
+    context.strokeStyle = PALETTE.soilEdge;
+    context.lineWidth = 2;
+    roundRect(context, r.x, r.y, r.w, r.h, 10);
+    context.stroke();
+    context.strokeStyle = 'rgba(0, 0, 0, 0.12)';
+    context.lineWidth = 3;
+    for (let f = 1; f <= 3; f += 1) {
+      const fy = r.y + (r.h / 4) * f;
+      context.beginPath();
+      context.moveTo(r.x + 10, fy);
+      context.lineTo(r.x + r.w - 10, fy);
+      context.stroke();
+    }
+  }
+
+  /** The sparkle diamonds over a ready crop, twinkling with time. */
+  function drawReadySparkles(r, index, time) {
+    const tw = 0.6 + 0.4 * Math.sin(time * 4 + index);
+    context.fillStyle = `rgba(255, 217, 77, ${tw})`;
+    for (const [sx, sy] of [[-26, -52], [24, -64], [0, -78]]) {
+      context.save();
+      context.translate(r.x + r.w / 2 + sx, r.y + r.h - 18 + sy);
+      context.rotate(Math.PI / 4);
+      context.fillRect(-3, -3, 6, 6);
+      context.restore();
+    }
+  }
+
+  /** The plant on a plot, plus its ready badge or its days-left pill. */
+  function drawPlotCrop(plot, r, index, time) {
+    const stage = stageOf(plot);
+    drawPlant(context, plot.crop, stage, r.x + r.w / 2, r.y + r.h - 18, 58, time);
+    if (isReady(plot)) {
+      drawReadySparkles(r, index, time);
+      context.fillStyle = '#7a4a12';
+      context.fillRect(r.x + 8, r.y + 8, 74, 18);
+      text('SIAP PANEN', r.x + 45, r.y + 22, 11, '#ffd94d', 'center', true);
+    } else {
+      context.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      roundRect(context, r.x + 8, r.y + r.h - 22, 52, 14, 4);
+      context.fill();
+      text(`${daysLeft(plot)} hari`, r.x + 34, r.y + r.h - 11, 11, '#fff', 'center');
+    }
+  }
+
+  /** Moisture bar along a plot's bottom edge; blue when it can grow, pale when not. */
+  function drawMoistureBar(plot, r) {
+    context.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    context.fillRect(r.x + 8, r.y + r.h - 6, r.w - 16, 4);
+    if (plot.moisture > 0) {
+      context.fillStyle = plot.moisture >= WATER.growMin ? PALETTE.water : '#9fc6dd';
+      context.fillRect(r.x + 8, r.y + r.h - 6, (r.w - 16) * (plot.moisture / 100), 4);
+    }
+  }
+
+  /** One bed, whole: soil, plant, moisture, sheen, and the cursor ring. */
+  function drawPlot(plot, index, state, time) {
+    const { col, row } = plotColRow(index);
+    const r = plotRect(col, row);
+    drawSoil(r, plot.moisture);
+    if (plot.crop) drawPlotCrop(plot, r, index, time);
+    else if (plot.tilled) text('bedeng siap', r.x + r.w / 2, r.y + r.h / 2, 13, 'rgba(255,255,255,0.55)', 'center');
+    drawMoistureBar(plot, r);
+    // Freshly watered sheen.
+    if (plot.justWatered > 0) {
+      context.fillStyle = `rgba(124, 196, 236, ${plot.justWatered * 0.5})`;
       roundRect(context, r.x, r.y, r.w, r.h, 10);
       context.fill();
-      context.strokeStyle = PALETTE.soilEdge;
-      context.lineWidth = 2;
-      roundRect(context, r.x, r.y, r.w, r.h, 10);
+    }
+    // Hover / keyboard cursor.
+    if (index === state.hover || index === state.cursor) {
+      const active = index === state.cursor;
+      context.strokeStyle = active ? '#ffffff' : 'rgba(255,255,255,0.6)';
+      context.lineWidth = active ? 3 : 2;
+      roundRect(context, r.x - 3, r.y - 3, r.w + 6, r.h + 6, 12);
       context.stroke();
-      // Furrows.
-      context.strokeStyle = 'rgba(0, 0, 0, 0.12)';
-      context.lineWidth = 3;
-      for (let f = 1; f <= 3; f += 1) {
-        const fy = r.y + (r.h / 4) * f;
-        context.beginPath();
-        context.moveTo(r.x + 10, fy);
-        context.lineTo(r.x + r.w - 10, fy);
-        context.stroke();
-      }
-      if (plot.crop) {
-        const stage = stageOf(plot);
-        drawPlant(context, plot.crop, stage, r.x + r.w / 2, r.y + r.h - 18, 58, time);
-        if (isReady(plot)) {
-          // Ready crops sparkle.
-          const tw = 0.6 + 0.4 * Math.sin(time * 4 + index);
-          context.fillStyle = `rgba(255, 217, 77, ${tw})`;
-          for (const [sx, sy] of [[-26, -52], [24, -64], [0, -78]]) {
-            context.save();
-            context.translate(r.x + r.w / 2 + sx, r.y + r.h - 18 + sy);
-            context.rotate(Math.PI / 4);
-            context.fillRect(-3, -3, 6, 6);
-            context.restore();
-          }
-          context.fillStyle = '#7a4a12';
-          context.fillRect(r.x + 8, r.y + 8, 74, 18);
-          context.fillStyle = '#ffd94d';
-          text('SIAP PANEN', r.x + 45, r.y + 22, 11, '#ffd94d', 'center', true);
-        } else {
-          // Days left + moisture bar.
-          context.fillStyle = 'rgba(0, 0, 0, 0.45)';
-          roundRect(context, r.x + 8, r.y + r.h - 22, 52, 14, 4);
-          context.fill();
-          text(`${daysLeft(plot)} hari`, r.x + 34, r.y + r.h - 11, 11, '#fff', 'center');
-        }
-      } else if (plot.tilled) {
-        text('bedeng siap', r.x + r.w / 2, r.y + r.h / 2, 13, 'rgba(255,255,255,0.55)', 'center');
-      }
-      // Moisture bar along the bottom edge.
-      context.fillStyle = 'rgba(0, 0, 0, 0.35)';
-      context.fillRect(r.x + 8, r.y + r.h - 6, r.w - 16, 4);
-      if (plot.moisture > 0) {
-        context.fillStyle = plot.moisture >= WATER.growMin ? PALETTE.water : '#9fc6dd';
-        context.fillRect(r.x + 8, r.y + r.h - 6, (r.w - 16) * (plot.moisture / 100), 4);
-      }
-      // Freshly watered sheen.
-      if (plot.justWatered > 0) {
-        context.fillStyle = `rgba(124, 196, 236, ${plot.justWatered * 0.5})`;
-        roundRect(context, r.x, r.y, r.w, r.h, 10);
-        context.fill();
-      }
-      // Hover / keyboard cursor.
-      if (index === state.hover || index === state.cursor) {
-        const active = index === state.cursor;
-        context.strokeStyle = active ? '#ffffff' : 'rgba(255,255,255,0.6)';
-        context.lineWidth = active ? 3 : 2;
-        roundRect(context, r.x - 3, r.y - 3, r.w + 6, r.h + 6, 12);
-        context.stroke();
-      }
+    }
+  }
+
+  function drawGarden(state, time) {
+    for (let index = 0; index < state.plots.length; index += 1) {
+      drawPlot(state.plots[index], index, state, time);
     }
   }
 

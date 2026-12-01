@@ -30,9 +30,23 @@ export function plotColRow(index) {
 }
 
 export function createWorld(random) {
+  /** One bed: empty soil until a crop is planted on it. */
+  function makePlot() {
+    return { crop: null, progress: 0, moisture: 0, tilled: false, justWatered: 0 };
+  }
+
+  /** Back to bare soil: crop gone, progress and damp gone with it. */
+  function clearPlot(plot) {
+    plot.crop = null;
+    plot.progress = 0;
+    plot.moisture = 0;
+    plot.tilled = false;
+    plot.justWatered = 0;
+  }
+
   const plots = [];
   for (let index = 0; index < GRID.cols * GRID.rows; index += 1) {
-    plots.push({ crop: null, progress: 0, moisture: 0, tilled: false, justWatered: 0 });
+    plots.push(makePlot());
   }
   const particles = [];
   const floats = [];
@@ -70,13 +84,7 @@ export function createWorld(random) {
   }
 
   function reset() {
-    for (const plot of plots) {
-      plot.crop = null;
-      plot.progress = 0;
-      plot.moisture = 0;
-      plot.tilled = false;
-      plot.justWatered = 0;
-    }
+    for (const plot of plots) clearPlot(plot);
     particles.length = 0;
     floats.length = 0;
     state.coins = START.coins;
@@ -103,6 +111,7 @@ export function createWorld(random) {
     state.toastUntil = state.elapsed + 2.4;
   }
 
+  /** A burst of particles above a plot: soil for planting, gold for harvest. */
   function burst(x, y, count, color, speed, up) {
     for (let i = 0; i < count; i += 1) {
       particles.push({
@@ -116,6 +125,19 @@ export function createWorld(random) {
         size: 2 + random() * 3,
       });
     }
+  }
+
+  /** Falling water drops over a plot, plus the wet sheen that follows. */
+  function rainOn(index) {
+    const c = plotCentre(index);
+    burst(c.x, c.y - 6, 12, '#4aa8dd', 90, false);
+    for (let i = 0; i < 6; i += 1) {
+      particles.push({
+        x: c.x + (random() - 0.5) * 60, y: c.y - 30 - random() * 20,
+        vx: 0, vy: 120 + random() * 60, life: 0.5, age: 0, color: '#7cc4ec', size: 2 + random() * 2,
+      });
+    }
+    plots[index].justWatered = 0.6;
   }
 
   function floatText(x, y, message, color) {
@@ -141,6 +163,7 @@ export function createWorld(random) {
     plot.crop = seed;
     plot.progress = 0;
     plot.tilled = true;
+    // Freshly turned soil holds a little damp to start the seed off.
     plot.moisture = Math.max(plot.moisture, 20);
     state.planted += 1;
     const c = plotCentre(index);
@@ -157,15 +180,7 @@ export function createWorld(random) {
     }
     state.can -= 1;
     plot.moisture = Math.min(WATER.max, plot.moisture + WATER.perUse);
-    plot.justWatered = 0.6;
-    const c = plotCentre(index);
-    burst(c.x, c.y - 6, 12, '#4aa8dd', 90, false);
-    for (let i = 0; i < 6; i += 1) {
-      particles.push({
-        x: c.x + (random() - 0.5) * 60, y: c.y - 30 - random() * 20,
-        vx: 0, vy: 120 + random() * 60, life: 0.5, age: 0, color: '#7cc4ec', size: 2 + random() * 2,
-      });
-    }
+    rainOn(index);
     return 'ok';
   }
 
@@ -183,6 +198,7 @@ export function createWorld(random) {
     const c = plotCentre(index);
     burst(c.x, c.y, 14, '#ffd94d', 70, true);
     floatText(c.x, c.y - 30, `+${crop.yield} ${crop.name}`, '#2e7d32');
+    // The bed is bare again after harvest; it must be planted anew.
     plot.crop = null;
     plot.progress = 0;
     plot.tilled = false;
@@ -257,15 +273,13 @@ export function createWorld(random) {
    */
   function endDay() {
     const season = seasonIndex();
-    let grew = 0;
-    let thirsty = 0;
-    let ready = 0;
+    const tally = { grew: 0, thirsty: 0, ready: 0 };
     for (const plot of plots) {
       if (!plot.crop) continue;
-      if (growOneDay(plot, season)) grew += 1;
-      else thirsty += 1;
+      if (growOneDay(plot, season)) tally.grew += 1;
+      else tally.thirsty += 1;
       dryOneDay(plot, season);
-      if (isReady(plot)) ready += 1;
+      if (isReady(plot)) tally.ready += 1;
     }
     state.can = CAN.max;
     state.day += 1;
@@ -273,9 +287,9 @@ export function createWorld(random) {
     state.seasonChange = newSeason !== season;
     state.summary = {
       day: state.day - 1,
-      grew,
-      thirsty,
-      ready,
+      grew: tally.grew,
+      thirsty: tally.thirsty,
+      ready: tally.ready,
       seasonChange: state.seasonChange,
       newSeason,
     };
@@ -342,15 +356,7 @@ export function createWorld(random) {
   }
 
   function waterBurstAt(index) {
-    const c = plotCentre(index);
-    burst(c.x, c.y - 6, 12, '#4aa8dd', 90, false);
-    for (let i = 0; i < 6; i += 1) {
-      particles.push({
-        x: c.x + (random() - 0.5) * 60, y: c.y - 30 - random() * 20,
-        vx: 0, vy: 120 + random() * 60, life: 0.5, age: 0, color: '#7cc4ec', size: 2 + random() * 2,
-      });
-    }
-    plots[index].justWatered = 0.6;
+    rainOn(index);
   }
 
   reset();

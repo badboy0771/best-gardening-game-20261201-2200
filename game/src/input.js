@@ -73,6 +73,20 @@ export function toolbarButtons() {
   return buttons;
 }
 
+/** One arrow/WASD step of the plot cursor, clamped to the garden. */
+function moveCursor(code, index) {
+  const { col, row } = plotColRow(index);
+  let nextCol = col;
+  let nextRow = row;
+  if (code === 'ArrowLeft' || code === 'KeyA') nextCol -= 1;
+  if (code === 'ArrowRight' || code === 'KeyD') nextCol += 1;
+  if (code === 'ArrowUp' || code === 'KeyW') nextRow -= 1;
+  if (code === 'ArrowDown' || code === 'KeyS') nextRow += 1;
+  nextCol = Math.max(0, Math.min(GRID.cols - 1, nextCol));
+  nextRow = Math.max(0, Math.min(GRID.rows - 1, nextRow));
+  return plotIndex(nextCol, nextRow);
+}
+
 export function createInput(canvas, toLogical) {
   let actions = 0;
   let click = null;
@@ -133,16 +147,7 @@ export function createInput(canvas, toLogical) {
       case 'KeyS':
       case 'KeyD': {
         // Cursor moves are immediate (they only move a highlight) and repeatable.
-        const { col, row } = plotColRow(cursorIndex);
-        let nextCol = col;
-        let nextRow = row;
-        if (code === 'ArrowLeft' || code === 'KeyA') nextCol -= 1;
-        if (code === 'ArrowRight' || code === 'KeyD') nextCol += 1;
-        if (code === 'ArrowUp' || code === 'KeyW') nextRow -= 1;
-        if (code === 'ArrowDown' || code === 'KeyS') nextRow += 1;
-        nextCol = Math.max(0, Math.min(GRID.cols - 1, nextCol));
-        nextRow = Math.max(0, Math.min(GRID.rows - 1, nextRow));
-        cursorIndex = plotIndex(nextCol, nextRow);
+        cursorIndex = moveCursor(code, cursorIndex);
         event.preventDefault();
         break;
       }

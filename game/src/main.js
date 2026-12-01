@@ -178,6 +178,31 @@ function runGame() {
     announce(`Hari ${world.state.day}.`);
   }
 
+  /** Which toolbar button, if any, a click at `point` hit. */
+  function toolbarHit(point) {
+    for (const button of toolbarButtons()) {
+      if (point.x >= button.x && point.x < button.x + button.w && point.y >= button.y && point.y < button.y + button.h) {
+        return button.id;
+      }
+    }
+    return null;
+  }
+
+  /** A click on the well rect refills the can. */
+  function wellHit(point) {
+    const well = LAYOUT.well;
+    return point.x >= well.x && point.x < well.x + well.w && point.y >= well.y && point.y < well.y + well.h;
+  }
+
+  /** Sell everything and bank the day's earnings for the best-day record. */
+  function sellAndBank() {
+    const before = world.state.coins;
+    if (world.sellAll() === 'ok') {
+      dayEarned += world.state.coins - before;
+      playSound(EVENT_SELL);
+    }
+  }
+
   function handleClick(point) {
     if (screen === SCREEN_TITLE) {
       startGame();
@@ -188,29 +213,21 @@ function runGame() {
       return;
     }
     if (screen !== SCREEN_PLAY) return;
-    // Toolbar buttons first.
-    for (const button of toolbarButtons()) {
-      if (point.x >= button.x && point.x < button.x + button.w && point.y >= button.y && point.y < button.y + button.h) {
-        if (button.id === 'sell') {
-          const before = world.state.coins;
-          if (world.sellAll() === 'ok') {
-            dayEarned += world.state.coins - before;
-            playSound(EVENT_SELL);
-          }
-          return;
-        }
-        if (button.id === 'endday') {
-          endDay();
-          return;
-        }
-        world.state.tool = button.id;
-        if (button.id === 'seed') world.cycleSeed();
+    const tool = toolbarHit(point);
+    if (tool) {
+      if (tool === 'sell') {
+        sellAndBank();
         return;
       }
+      if (tool === 'endday') {
+        endDay();
+        return;
+      }
+      world.state.tool = tool;
+      if (tool === 'seed') world.cycleSeed();
+      return;
     }
-    // The well refills the can.
-    const well = LAYOUT.well;
-    if (point.x >= well.x && point.x < well.x + well.w && point.y >= well.y && point.y < well.y + well.h) {
+    if (wellHit(point)) {
       world.refill();
       return;
     }
@@ -279,17 +296,12 @@ function runGame() {
     if (actions & ACTION_USE) playSound(world.useTool(input.cursorIndex()));
     if (actions & ACTION_END_DAY) endDay();
     if (actions & ACTION_BUY) world.buySeed(world.state.selectedSeed);
-    if (actions & ACTION_SELL) {
-      const before = world.state.coins;
-      if (world.sellAll() === 'ok') {
-        dayEarned += world.state.coins - before;
-        playSound(EVENT_SELL);
-      }
-    }
+    if (actions & ACTION_SELL) sellAndBank();
     if (actions & ACTION_REFILL) world.refill();
     if (actions & ACTION_CYCLE_SEED) world.cycleSeed();
   }
 
+  /** Advance the world in fixed steps, then paint one frame. */
   function frame(now) {
     requestAnimationFrame(frame);
     accumulator += Math.min((now - last) / 1000, MAX_FRAME);

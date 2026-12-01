@@ -30,32 +30,38 @@ export const DAYS_PER_SEASON = 7;
 export const SEASON_DAYS = SEASONS.length * DAYS_PER_SEASON;
 
 /**
- * The four crops. days = days of watering to reach harvest. yield = units per harvest.
- * fav = the season index that pays the sell bonus (sunflower pays double in Panas).
+ * The four crops, as a list in shop order. days = days of watering to reach harvest.
+ * yield = units per harvest. fav = the season index that pays the sell bonus
+ * (sunflower pays double in Panas). Each crop carries its own palette so the
+ * renderer never hard-codes a colour per crop.
  */
-export const CROPS = {
-  cabai: {
+const CROP_LIST = [
+  {
     id: 'cabai', name: 'Cabai', days: 1, seedCost: 5, sell: 12, yield: 2, fav: 1,
     bonus: 1.5, blurb: 'Cepat panen.',
     sprout: '#7bc96f', leaf: '#3f7d33', fruit: '#e23b2e', flower: '#ffffff',
   },
-  tomat: {
+  {
     id: 'tomat', name: 'Tomat', days: 2, seedCost: 10, sell: 26, yield: 2, fav: 0,
     bonus: 1.5, blurb: 'Buah merah.',
     sprout: '#86cf6e', leaf: '#2f6b2a', fruit: '#e8483f', flower: '#ffd94d',
   },
-  labu: {
+  {
     id: 'labu', name: 'Labu', days: 4, seedCost: 25, sell: 85, yield: 1, fav: 2,
     bonus: 1.5, blurb: 'Bayaran besar.',
     sprout: '#8fd07a', leaf: '#3c7030', fruit: '#ef8f2a', flower: '#ffcf4d',
   },
-  bunga: {
+  {
     id: 'bunga', name: 'Bunga Matahari', days: 3, seedCost: 15, sell: 40, yield: 1, fav: 1,
     bonus: 2.0, blurb: 'Bonus di Panas.',
     sprout: '#7cc46a', leaf: '#3f7d33', fruit: '#f2b705', flower: '#ffd400',
   },
-};
-export const CROP_ORDER = ['cabai', 'tomat', 'labu', 'bunga'];
+];
+
+/** Crops by id: CROPS.cabai, CROPS.tomat, ... */
+export const CROPS = Object.fromEntries(CROP_LIST.map((crop) => [crop.id, crop]));
+/** Shop order, and the order the harvest panel lists crops in. */
+export const CROP_ORDER = CROP_LIST.map((crop) => crop.id);
 
 /** Soil moisture: watering adds this much; a crop only grows while moisture >= GROW_MIN. */
 export const WATER = { perUse: 60, growMin: 30, max: 100 };
